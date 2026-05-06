@@ -1,0 +1,346 @@
+
+<style>
+  .scene {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 420px;
+    padding: 2rem 0;
+    font-family: Georgia, serif;
+    background: linear-gradient(135deg, #f3e5f5, #fce4ec);
+    border-radius: var(--border-radius-lg);
+    user-select: none;
+  }
+  .hint {
+    font-size: 13px;
+    color: #9c4db7;
+    margin-bottom: 1.5rem;
+    letter-spacing: 0.5px;
+    opacity: 1;
+    transition: opacity 0.4s;
+  }
+  .hint.hidden { opacity: 0; pointer-events: none; }
+
+  .envelope-wrap {
+    position: relative;
+    width: 320px;
+    height: 220px;
+    cursor: pointer;
+  }
+
+  /* Seta pulsante */
+  .open-arrow {
+    position: absolute;
+    bottom: -44px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    opacity: 1;
+    transition: opacity 0.4s;
+  }
+  .open-arrow.hidden { opacity: 0; pointer-events: none; }
+  .open-arrow span {
+    font-size: 11px;
+    color: #9c4db7;
+    letter-spacing: 0.5px;
+  }
+  .arrow-chevrons {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .arrow-chevrons i {
+    font-size: 18px;
+    color: #d291f7;
+    line-height: 1;
+    animation: bounce 1.2s infinite;
+  }
+  .arrow-chevrons i:nth-child(2) { animation-delay: 0.15s; }
+  .arrow-chevrons i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); opacity: 0.4; }
+    50% { transform: translateY(4px); opacity: 1; }
+  }
+
+  /* Envelope base */
+  .env-base {
+    width: 320px;
+    height: 220px;
+    background: #d291f7;
+    position: absolute;
+    bottom: 0;
+    border-radius: 8px;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.12);
+    overflow: hidden;
+  }
+  /* linhas internas do envelope (triângulos laterais e fundo) */
+  .env-base::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(135deg, #c27ae6 50%, transparent 50%),
+      linear-gradient(225deg, #c27ae6 50%, transparent 50%);
+    background-size: 320px 220px;
+    opacity: 0.35;
+  }
+
+  /* Tampa – triângulo SVG sobreposto */
+  .env-flap-wrap {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 320px;
+    height: 110px;
+    transform-origin: top center;
+    transform-style: preserve-3d;
+    transition: transform 0.7s cubic-bezier(.4,0,.2,1);
+    z-index: 10;
+  }
+  .env-flap-wrap.open {
+    transform: rotateX(180deg);
+  }
+  .env-flap-wrap svg { display: block; }
+
+  /* Papel */
+  .paper {
+    width: 280px;
+    background: #fff;
+    position: absolute;
+    top: 15px;
+    left: 20px;
+    border-radius: 6px;
+    transform: translateY(50px) scaleY(0.6);
+    transform-origin: bottom center;
+    opacity: 0;
+    transition: transform 0.6s cubic-bezier(.4,0,.2,1), opacity 0.5s;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+    z-index: 5;
+    cursor: default;
+    overflow: hidden;
+  }
+  .paper.risen {
+    transform: translateY(-90px) scaleY(1);
+    opacity: 1;
+  }
+  /* linhas do papel */
+  .paper-lines {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom, #fff, #fff 28px, #f8bbd0 29px
+    );
+    opacity: 0.45;
+    border-radius: 6px;
+  }
+  .paper-content {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    padding: 22px 20px 24px;
+    color: #6a1b9a;
+  }
+  .paper-content h3 {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: #ad1457;
+  }
+  .paper-content p {
+    font-size: 14px;
+    line-height: 1.75;
+    margin: 0;
+    color: #6a1b9a;
+  }
+
+  /* Botão ler carta */
+  .read-btn {
+    position: absolute;
+    bottom: -46px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #fff;
+    border: 1.5px solid #d291f7;
+    border-radius: 20px;
+    padding: 6px 20px;
+    font-size: 13px;
+    color: #9c4db7;
+    cursor: pointer;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s, background 0.2s;
+    font-family: Georgia, serif;
+  }
+  .read-btn.visible { opacity: 1; pointer-events: auto; }
+  .read-btn:hover { background: #f3e5f5; }
+
+  /* Modal carta expandida */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(180,100,220,0.18);
+    backdrop-filter: blur(2px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.4s;
+  }
+  .modal-bg.open { opacity: 1; pointer-events: auto; }
+  .modal-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 36px 32px;
+    max-width: 340px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(150,60,200,0.2);
+    text-align: center;
+    font-family: Georgia, serif;
+    position: relative;
+    transform: scale(0.85);
+    transition: transform 0.4s cubic-bezier(.4,0,.2,1);
+  }
+  .modal-bg.open .modal-card { transform: scale(1); }
+  .modal-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(to bottom, #fff, #fff 28px, #f8bbd0 29px);
+    opacity: 0.35;
+    border-radius: 12px;
+  }
+  .modal-card h3 {
+    position: relative;
+    font-size: 20px;
+    color: #ad1457;
+    margin: 0 0 14px;
+  }
+  .modal-card p {
+    position: relative;
+    font-size: 15px;
+    line-height: 1.85;
+    color: #6a1b9a;
+    margin: 0;
+  }
+  .modal-close {
+    position: absolute;
+    top: 12px; right: 14px;
+    background: none; border: none;
+    font-size: 20px; cursor: pointer;
+    color: #c27ae6; line-height: 1;
+  }
+</style>
+
+<div class="scene" id="scene">
+  <p class="hint" id="hint">Clique no envelope para abrir</p>
+
+  <div style="position: relative; width: 320px; height: 220px; margin-top: 16px;">
+
+    <div class="envelope-wrap" id="envWrap">
+      <!-- Tampa -->
+      <div class="env-flap-wrap" id="flap">
+        <svg width="320" height="110" viewBox="0 0 320 110">
+          <polygon points="0,0 320,0 160,110" fill="#ff9ecf"/>
+        </svg>
+      </div>
+
+      <!-- Base -->
+      <div class="env-base"></div>
+
+      <!-- Papel -->
+      <div class="paper" id="paper">
+        <div class="paper-lines"></div>
+        <div class="paper-content">
+          <h3>Para você 💜</h3>
+          <p>Desde que você entrou na minha vida,<br>tudo ficou mais leve, mais bonito...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Seta pulsante abaixo do envelope -->
+    <div class="open-arrow" id="openArrow">
+      <div class="arrow-chevrons">
+        <i class="ti ti-chevron-down"></i>
+        <i class="ti ti-chevron-down"></i>
+      </div>
+      <span>abrir</span>
+    </div>
+
+    <!-- Botão ler carta (aparece com o papel) -->
+    <div class="read-btn" id="readBtn">✉ Ler a carta completa</div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-bg" id="modal">
+  <div class="modal-card">
+    <button class="modal-close" id="modalClose">✕</button>
+    <h3>Para você, titia 💜</h3>
+    <p>
+  Sei que os dias não estão sendo fáceis,<br>
+  e imagino que a incerteza e os questionamentos<br>
+  explodem a cabeça da senhora...<br><br>
+
+  Mas estou aqui para lembrar que Deus tá no controle de tudo<br>
+  e, QUALQUER coisa, pode conversar comigo —<br>
+  estarei sempre aqui para ouvir e ajudar no que for preciso.<br><br>
+
+  Tenho um sentimento comigo:<br>
+  conversar com a senhora é bem prazeroso,<br>
+  no sentido mais puro da palavra,<br>
+  a ponto de a tristeza ou o peso que eu estava sentindo<br>
+  ser completamente retirado!<br><br>
+
+  Muito obrigado pelas conversas,<br>
+  pelas dúvidas respondidas<br>
+  e por toda a confiança que temos! 💜<br><br>
+
+  Te amo muito, minha titia querida! 🥰
+</p>
+  </div>
+</div>
+
+<script>
+const envWrap = document.getElementById('envWrap');
+const flap = document.getElementById('flap');
+const paper = document.getElementById('paper');
+const hint = document.getElementById('hint');
+const openArrow = document.getElementById('openArrow');
+const readBtn = document.getElementById('readBtn');
+const modal = document.getElementById('modal');
+const modalClose = document.getElementById('modalClose');
+
+let opened = false;
+
+envWrap.addEventListener('click', () => {
+  if (opened) return;
+  opened = true;
+
+  hint.classList.add('hidden');
+  openArrow.classList.add('hidden');
+
+  flap.classList.add('open');
+
+  setTimeout(() => {
+    paper.classList.add('risen');
+    setTimeout(() => {
+      readBtn.classList.add('visible');
+    }, 400);
+  }, 550);
+});
+
+readBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  modal.classList.add('open');
+});
+
+modalClose.addEventListener('click', () => {
+  modal.classList.remove('open');
+});
+
+modal.addEventListener('click', (e) => {
+  if (e.target === modal) modal.classList.remove('open');
+});
+</script>
